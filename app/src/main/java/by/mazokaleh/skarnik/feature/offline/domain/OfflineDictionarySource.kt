@@ -3,12 +3,7 @@ package by.mazokaleh.skarnik.feature.offline.domain
 import by.mazokaleh.skarnik.core.model.Dictionary
 
 /** One word of a downloaded dictionary, keyed by its word id (`main_word.external_id`). */
-data class DownloadedWord(
-    val wordId: Long,
-    val stress: String?,
-    val translation: String,
-    val redirectTo: String?
-)
+data class DownloadedWord(val wordId: Long, val stress: String?, val translation: String, val redirectTo: String?)
 
 /** Where whole dictionaries are downloaded from (skarnik.app's app shards, ADR 0017). */
 interface OfflineDictionarySource {
