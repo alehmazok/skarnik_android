@@ -47,7 +47,7 @@ by.mazokaleh.skarnik
     ├── translation/       translation screen, source chain, HTML renderer
     ├── history/ favorites/   History and Bookmarks tabs, their repositories and the sort setting
     ├── vocabulary/        Dictionary tab: whole dictionaries in alphabetical order, letter index
-    ├── offline/           offline dictionary downloads: Supabase pages, WorkManager job, rate limit
+    ├── offline/           offline dictionary downloads: skarnik.app shards, WorkManager job, rate limit
     ├── settings/          Settings screen (offline, appearance, history, contact, About sheet), settings button
     ├── stress/            «На́ціск»: stress candidates, starnik.by → skarnik_admin lookup, stress table
     ├── widget/            «Слова дня» Glance widget, hourly refresh worker, word picker

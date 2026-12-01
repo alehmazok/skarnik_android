@@ -13,9 +13,9 @@ class FakeOfflineDictionarySettings : OfflineDictionarySettings {
 
     override fun cursor(dictionary: Dictionary): Flow<Long?> = cursors.map { it[dictionary] }
 
-    override suspend fun setCursor(dictionary: Dictionary, rowId: Long) {
-        savedCursors += rowId
-        cursors.value += dictionary to rowId
+    override suspend fun setCursor(dictionary: Dictionary, wordId: Long) {
+        savedCursors += wordId
+        cursors.value += dictionary to wordId
     }
 
     override suspend fun clearCursor(dictionary: Dictionary) {
@@ -58,10 +58,11 @@ class FakeOfflineDictionarySource(private val rows: List<DownloadedWord>, privat
         return rows.size.toLong()
     }
 
-    override suspend fun fetchPage(dictionary: Dictionary, afterRowId: Long, limit: Int): List<DownloadedWord> {
+    override suspend fun fetchPage(dictionary: Dictionary, afterWordId: Long): DownloadPage? {
         failIfAsked()
-        requestedCursors += afterRowId
-        return rows.filter { it.rowId > afterRowId }.take(minOf(limit, serverPageSize))
+        requestedCursors += afterWordId
+        val words = rows.filter { it.wordId > afterWordId }.take(serverPageSize)
+        return if (words.isEmpty()) null else DownloadPage(words, words.last().wordId)
     }
 
     private fun failIfAsked() {
@@ -72,10 +73,9 @@ class FakeOfflineDictionarySource(private val rows: List<DownloadedWord>, privat
     }
 }
 
-fun downloadedWord(rowId: Long) = DownloadedWord(
-    rowId = rowId,
-    wordId = rowId * 10,
+fun downloadedWord(wordId: Long) = DownloadedWord(
+    wordId = wordId,
     stress = null,
-    translation = "<b>$rowId</b>",
+    translation = "<b>$wordId</b>",
     redirectTo = null
 )

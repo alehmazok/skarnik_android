@@ -66,6 +66,7 @@ android {
         buildConfigField("String", "API_BASE_URL", "\"${property("skarnik.apiBaseUrl")}\"")
         buildConfigField("String", "SUPABASE_URL", "\"${property("skarnik.supabaseUrl")}\"")
         buildConfigField("String", "SUPABASE_KEY", "\"${property("skarnik.supabaseKey")}\"")
+        buildConfigField("String", "WEB_BASE_URL", "\"${property("skarnik.webBaseUrl")}\"")
         buildConfigField("String", "STARNIK_BASE_URL", "\"${property("skarnik.starnikBaseUrl")}\"")
         buildConfigField("String", "DEV_EMAIL", "\"${property("skarnik.devEmail")}\"")
 

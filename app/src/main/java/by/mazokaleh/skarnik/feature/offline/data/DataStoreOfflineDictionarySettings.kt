@@ -15,19 +15,30 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** Flutter's download cursor and rate limit repositories, with the same key names. */
+/**
+ * Flutter's download cursor and rate limit repositories. Flutter and app versions up to 4.1.1 downloaded from
+ * Supabase and saved a `main_word` row id under `download_cursor_<dict>` ([legacyCursorKey]); downloads from
+ * skarnik.app save a word id under `download_word_cursor_<dict>` ([cursorKey]). A row id says nothing about
+ * word ids, so a download left unfinished under the old key starts over (cursor 0) and still shows as unfinished.
+ */
 class DataStoreOfflineDictionarySettings @Inject constructor(private val settings: DataStore<Preferences>) :
     OfflineDictionarySettings {
     override fun cursor(dictionary: Dictionary): Flow<Long?> = settings.data
-        .map { it[cursorKey(dictionary)] }
+        .map { it[cursorKey(dictionary)] ?: it[legacyCursorKey(dictionary)]?.let { 0L } }
         .distinctUntilChanged()
 
-    override suspend fun setCursor(dictionary: Dictionary, rowId: Long) {
-        settings.edit { it[cursorKey(dictionary)] = rowId }
+    override suspend fun setCursor(dictionary: Dictionary, wordId: Long) {
+        settings.edit {
+            it[cursorKey(dictionary)] = wordId
+            it.remove(legacyCursorKey(dictionary))
+        }
     }
 
     override suspend fun clearCursor(dictionary: Dictionary) {
-        settings.edit { it.remove(cursorKey(dictionary)) }
+        settings.edit {
+            it.remove(cursorKey(dictionary))
+            it.remove(legacyCursorKey(dictionary))
+        }
     }
 
     override suspend fun recentDownloadAttempts(): List<Long> =
@@ -38,7 +49,10 @@ class DataStoreOfflineDictionarySettings @Inject constructor(private val setting
     }
 
     companion object {
-        fun cursorKey(dictionary: Dictionary) = longPreferencesKey("download_cursor_${dictionary.path}")
+        fun cursorKey(dictionary: Dictionary) = longPreferencesKey("download_word_cursor_${dictionary.path}")
+
+        /** A Supabase row id, written by Flutter and by app versions up to 4.1.1. */
+        fun legacyCursorKey(dictionary: Dictionary) = longPreferencesKey("download_cursor_${dictionary.path}")
 
         /**
          * Not migrated from Flutter: it only matters for five minutes, and Flutter stored it as an encoded
@@ -49,7 +63,8 @@ class DataStoreOfflineDictionarySettings @Inject constructor(private val setting
 }
 
 /**
- * Copies Flutter's download cursors, so a half-finished download resumes. Values are read by name and checked
+ * Copies Flutter's download cursors, so a half-finished download still shows as unfinished (it starts over).
+ * Values are read by name and checked
  * by type, so a value Flutter stored with another type is skipped instead of crashing. Flutter's promo flag
  * (`offline_dictionaries_promo_seen`) is not copied: the settings badge it drove was dropped.
  */
@@ -57,7 +72,7 @@ fun offlineDictionariesMigration(flutterPreferences: DataStore<Preferences>): Da
     FlutterPreferencesMigration(flutterPreferences, name = "offline_dictionaries") { from, to ->
         val values = from.asMap().mapKeys { it.key.name }
         Dictionary.entries.forEach { dictionary ->
-            val key = DataStoreOfflineDictionarySettings.cursorKey(dictionary)
+            val key = DataStoreOfflineDictionarySettings.legacyCursorKey(dictionary)
             when (val cursor = values[key.name]) {
                 is Long -> to[key] = cursor
                 is Int -> to[key] = cursor.toLong()

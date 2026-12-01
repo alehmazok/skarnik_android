@@ -2,23 +2,25 @@ package by.mazokaleh.skarnik.feature.offline.domain
 
 import by.mazokaleh.skarnik.core.model.Dictionary
 
-/** One `main_word` row of a downloaded dictionary. [rowId] is the row's primary key, used as the resume cursor. */
+/** One word of a downloaded dictionary, keyed by its word id (`main_word.external_id`). */
 data class DownloadedWord(
-    val rowId: Long,
     val wordId: Long,
     val stress: String?,
     val translation: String,
     val redirectTo: String?
 )
 
-/** Where whole dictionaries are downloaded from (Supabase `main_word`, as in Flutter). */
+/** Where whole dictionaries are downloaded from (skarnik.app's app shards, ADR 0017). */
 interface OfflineDictionarySource {
     /** How many words [dictionary] has. */
     suspend fun countWords(dictionary: Dictionary): Long
 
     /**
-     * The next words of [dictionary] with a row id above [afterRowId], in row id order, at most [limit]
-     * (the server may return fewer). Empty when there are no more.
+     * The next page of [dictionary] after the cursor [afterWordId] (0 to start): words with a word id above it,
+     * in word id order. Null when there are no more pages.
      */
-    suspend fun fetchPage(dictionary: Dictionary, afterRowId: Long, limit: Int): List<DownloadedWord>
+    suspend fun fetchPage(dictionary: Dictionary, afterWordId: Long): DownloadPage?
 }
+
+/** One page of a download. [cursor] is the word id the next page starts after; [words] may be empty. */
+data class DownloadPage(val words: List<DownloadedWord>, val cursor: Long)
