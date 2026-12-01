@@ -43,7 +43,7 @@ class OfflineDictionariesMigrationTest {
     }
 
     @Test
-    fun `Flutter's cursors move over`() = runBlocking {
+    fun `Flutter's row id cursors move over as unfinished downloads that start over`() = runBlocking {
         // shared_preferences_android stores a Dart int as a Long key.
         val flutter = store("FlutterSharedPreferences")
         flutter.edit {
@@ -52,7 +52,21 @@ class OfflineDictionariesMigrationTest {
 
         val settings = DataStoreOfflineDictionarySettings(store("settings", flutter))
 
-        assertEquals(45_000L, settings.cursor(Dictionary.BelRus).first())
+        assertEquals(0L, settings.cursor(Dictionary.BelRus).first())
+        assertNull(settings.cursor(Dictionary.Tsbm).first())
+
+        settings.setCursor(Dictionary.BelRus, 20_000)
+        assertEquals(20_000L, settings.cursor(Dictionary.BelRus).first())
+    }
+
+    @Test
+    fun `clearing a cursor also clears a row id cursor`() = runBlocking {
+        val flutter = store("FlutterSharedPreferences")
+        flutter.edit { it[longPreferencesKey("download_cursor_tsbm")] = 9L }
+        val settings = DataStoreOfflineDictionarySettings(store("settings", flutter))
+
+        settings.clearCursor(Dictionary.Tsbm)
+
         assertNull(settings.cursor(Dictionary.Tsbm).first())
     }
 

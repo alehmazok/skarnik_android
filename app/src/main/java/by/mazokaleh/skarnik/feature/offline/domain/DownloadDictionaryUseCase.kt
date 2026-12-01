@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 
 /**
- * Downloads a whole dictionary page by page into the translation store, resuming after the last saved page
- * (Flutter's `DownloadDictionaryUseCase` and `SupabaseTranslationRepositoryImpl.downloadDictionary`).
+ * Downloads a whole dictionary page by page (shard by shard) into the translation store, resuming after the last
+ * saved page (Flutter's `DownloadDictionaryUseCase`; Flutter read Supabase, the native app reads skarnik.app).
  *
  * The cursor is saved after each page is written, so a download stopped at any point loses at most one page,
  * and rewriting a page is harmless (stored words are replaced). Each request is retried a few times on network
@@ -36,11 +36,10 @@ class DownloadDictionaryUseCase @Inject constructor(
         emit(DownloadProgress(done, total))
 
         while (true) {
-            val page = withRetry { source.fetchPage(dictionary, afterRowId = cursor, limit = PAGE_SIZE) }
-            if (page.isEmpty()) break
-            store.putAll(dictionary, page)
-            done += page.size
-            cursor = page.last().rowId
+            val page = withRetry { source.fetchPage(dictionary, afterWordId = cursor) } ?: break
+            store.putAll(dictionary, page.words)
+            done += page.words.size
+            cursor = page.cursor
             settings.setCursor(dictionary, cursor)
             emit(DownloadProgress(done, total))
         }
@@ -61,8 +60,6 @@ class DownloadDictionaryUseCase @Inject constructor(
     }
 
     companion object {
-        /** Rows asked for per request, as in Flutter; Supabase may cap a response lower. */
-        const val PAGE_SIZE = 5000
         const val MAX_ATTEMPTS = 5
         private val RETRY_STEP = 500.milliseconds
     }
