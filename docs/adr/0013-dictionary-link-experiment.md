@@ -12,7 +12,8 @@ reads the same key.
 ## Decision
 
 - **One string parameter, `dictionary_link_placement`:** `header`, `footer` or `none` (control group: no link and
-  no lookup). Before the first fetch, without an experiment, or for an unknown value the app uses `header`, so the
+  no lookup). Before the first fetch, without an experiment, or for an unknown value the app uses the default
+  placement (`header` until the experiment ended, `footer` since; see Outcome), so the
   feature works with nothing set up in the console. One parameter instead of a boolean per placement: an experiment
   variant sets one value, and two flags could both be on.
 - **Read when a translation loads** (`RemoteConfig.dictionaryLinkPlacement`), not cached in the ViewModel, so a
@@ -29,3 +30,11 @@ reads the same key.
 - The fetch activates at once (Flutter's behaviour, parity 8.8), so on the very first start a user may see `header`
   and then the assigned variant once the fetch lands.
 - After the experiment, the console default picks the winner; the losing placement can then be removed in code.
+
+## Outcome (2026-12-04)
+
+The experiments ran from 2026-11-25 (Baseline `none`, A `header`, B `footer`). By 2026-12-03 the footer had the most
+link taps on both platforms: Android 22% of users vs 13% for the header (508 users), iOS 14% vs 8.6% (529 users),
+both significant, with no drop in translation views. One-day retention differences were not conclusive. Aleh chose
+the footer, so `DictionaryLinkPlacement.DEFAULT` is `Footer`; the parameter and the header chip stay, so the console
+can still change the placement or hide the link.
