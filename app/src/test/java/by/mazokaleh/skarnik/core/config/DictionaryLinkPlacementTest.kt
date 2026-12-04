@@ -6,8 +6,8 @@ import org.junit.Test
 
 class DictionaryLinkPlacementTest {
     @Test
-    fun `before the first fetch the link is in the header`() {
-        assertEquals(DictionaryLinkPlacement.Header, placement("", FirebaseRemoteConfig.VALUE_SOURCE_STATIC))
+    fun `before the first fetch the link is in the footer`() {
+        assertEquals(DictionaryLinkPlacement.Footer, placement("", FirebaseRemoteConfig.VALUE_SOURCE_STATIC))
     }
 
     @Test
@@ -19,9 +19,9 @@ class DictionaryLinkPlacementTest {
     }
 
     @Test
-    fun `an empty or unknown value falls back to the header`() {
-        assertEquals(DictionaryLinkPlacement.Header, placement(""))
-        assertEquals(DictionaryLinkPlacement.Header, placement("bottom"))
+    fun `an empty or unknown value falls back to the footer`() {
+        assertEquals(DictionaryLinkPlacement.Footer, placement(""))
+        assertEquals(DictionaryLinkPlacement.Footer, placement("bottom"))
     }
 
     private fun placement(raw: String, source: Int = FirebaseRemoteConfig.VALUE_SOURCE_REMOTE) =

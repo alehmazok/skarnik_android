@@ -26,11 +26,11 @@ class DictionaryLinkTest {
         val find = FindDictionaryLinkUseCase(index, remoteConfig)
 
         assertEquals(
-            DictionaryLink(WordLink(Dictionary.Tsbm, 7), DictionaryLinkPlacement.Header),
+            DictionaryLink(WordLink(Dictionary.Tsbm, 7), DictionaryLinkPlacement.Footer),
             find(word(Dictionary.BelRus))
         )
         assertEquals(
-            DictionaryLink(WordLink(Dictionary.BelRus, 7), DictionaryLinkPlacement.Header),
+            DictionaryLink(WordLink(Dictionary.BelRus, 7), DictionaryLinkPlacement.Footer),
             find(word(Dictionary.Tsbm))
         )
         assertEquals(listOf("бурштын" to Dictionary.Tsbm, "бурштын" to Dictionary.BelRus), asked)

@@ -111,8 +111,11 @@ enum class DictionaryLinkPlacement(val configValue: String) {
     None("none");
 
     companion object {
-        /** What the app shows before the first fetch, without an experiment, or for a value it does not know. */
-        val DEFAULT = Header
+        /**
+         * What the app shows before the first fetch, without an experiment, or for a value it does not know: the
+         * footer, which won the A/B test (ADR 0013).
+         */
+        val DEFAULT = Footer
     }
 }
 
