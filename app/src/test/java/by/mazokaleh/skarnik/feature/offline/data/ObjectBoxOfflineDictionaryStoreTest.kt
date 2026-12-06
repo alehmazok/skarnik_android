@@ -31,14 +31,14 @@ class ObjectBoxOfflineDictionaryStoreTest {
 
     @Test
     fun `downloaded words are found by the translation source`() = runTest {
-        store.putAll(Dictionary.BelRus, listOf(DownloadedWord(1, 27890, "буршты́н", "<b>янтарь</b>", null)))
+        store.putAll(Dictionary.BelRus, listOf(DownloadedWord(27890, "буршты́н", "<b>янтарь</b>", null)))
 
         assertEquals(TranslationEntry("буршты́н", "<b>янтарь</b>", null), local.find(Dictionary.BelRus, 27890))
     }
 
     @Test
     fun `rewriting a page replaces the words instead of adding them`() = runTest {
-        val page = (1L..3L).map { DownloadedWord(it, it, null, "v1", null) }
+        val page = (1L..3L).map { DownloadedWord(it, null, "v1", null) }
         store.putAll(Dictionary.Tsbm, page)
         store.putAll(Dictionary.Tsbm, page.map { it.copy(translation = "v2") })
 
@@ -48,8 +48,8 @@ class ObjectBoxOfflineDictionaryStoreTest {
 
     @Test
     fun `counts and clears one dictionary only`() = runTest {
-        store.putAll(Dictionary.Tsbm, listOf(DownloadedWord(1, 7, null, "т", null)))
-        store.putAll(Dictionary.BelRus, (1L..2L).map { DownloadedWord(it, 7 + it, null, "б", null) })
+        store.putAll(Dictionary.Tsbm, listOf(DownloadedWord(7, null, "т", null)))
+        store.putAll(Dictionary.BelRus, (1L..2L).map { DownloadedWord(7 + it, null, "б", null) })
 
         store.clear(Dictionary.BelRus)
 
@@ -61,7 +61,7 @@ class ObjectBoxOfflineDictionaryStoreTest {
     fun `the count follows writes and deletes`() = runTest {
         store.observeCount(Dictionary.RusBel).test {
             assertEquals(0, awaitItem())
-            store.putAll(Dictionary.RusBel, listOf(DownloadedWord(1, 1, null, "р", null)))
+            store.putAll(Dictionary.RusBel, listOf(DownloadedWord(1, null, "р", null)))
             assertEquals(1, awaitItem())
             store.clear(Dictionary.RusBel)
             assertEquals(0, awaitItem())

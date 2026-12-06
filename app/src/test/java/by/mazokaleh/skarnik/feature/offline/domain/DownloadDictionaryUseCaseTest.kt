@@ -1,15 +1,20 @@
 package by.mazokaleh.skarnik.feature.offline.domain
 
 import by.mazokaleh.skarnik.core.model.Dictionary
+import by.mazokaleh.skarnik.core.network.HttpException
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DownloadDictionaryUseCaseTest {
     private val rows = (1L..5L).map(::downloadedWord)
     private val source = FakeOfflineDictionarySource(rows)
@@ -68,6 +73,27 @@ class DownloadDictionaryUseCaseTest {
         download(Dictionary.Tsbm).toList()
 
         assertEquals(5, store.count(Dictionary.Tsbm))
+    }
+
+    @Test
+    fun `a 503 with Retry-After is waited for, so a server busy building its shards is ridden out`() = runTest {
+        source.failures = 2
+        source.failure = { HttpException(503, "https://skarnik.app/offline-data/apps/manifest.json", 20) }
+
+        download(Dictionary.Tsbm).toList()
+
+        assertEquals(5, store.count(Dictionary.Tsbm))
+        assertTrue(currentTime >= 40_000, "waited $currentTime ms")
+    }
+
+    @Test
+    fun `Retry-After is capped`() = runTest {
+        source.failures = 1
+        source.failure = { HttpException(503, "https://skarnik.app/offline-data/apps/manifest.json", 3600) }
+
+        download(Dictionary.Tsbm).toList()
+
+        assertEquals(DownloadDictionaryUseCase.MAX_RETRY_AFTER.inWholeMilliseconds, currentTime)
     }
 
     @Test

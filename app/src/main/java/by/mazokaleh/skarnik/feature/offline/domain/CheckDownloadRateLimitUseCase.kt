@@ -5,7 +5,7 @@ import javax.inject.Inject
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * At most [MAX_ATTEMPTS] download starts per [WINDOW], so repeated taps cannot hammer Supabase
+ * At most [MAX_ATTEMPTS] download starts per [WINDOW], so repeated taps cannot hammer the server
  * (Flutter's `CheckDownloadRateLimitUseCase`).
  */
 class CheckDownloadRateLimitUseCase @Inject constructor(

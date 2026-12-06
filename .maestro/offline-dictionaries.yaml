@@ -1,4 +1,4 @@
-# Offline dictionaries: Settings from the start screen, download the explanatory dictionary from Supabase,
+# Offline dictionaries: Settings from the start screen, download the explanatory dictionary from skarnik.app,
 # keep downloading while away from the screen, open a downloaded word, then delete the offline copy.
 # Needs network, like the other flows; the full download is the slow part.
 appId: by.mazokaleh.skarnik.debug

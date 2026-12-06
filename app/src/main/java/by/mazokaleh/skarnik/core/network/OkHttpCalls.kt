@@ -53,7 +53,9 @@ private suspend fun <T> OkHttpClient.call(request: Request, read: (Response) -> 
                         if (it.isSuccessful) {
                             runCatching { read(it) }
                         } else {
-                            Result.failure(HttpException(it.code, request.url.toString()))
+                            Result.failure(
+                                HttpException(it.code, request.url.toString(), it.retryAfterSeconds())
+                            )
                         }
                     }
                     continuation.resumeWith(result)
@@ -62,4 +64,9 @@ private suspend fun <T> OkHttpClient.call(request: Request, read: (Response) -> 
         )
     }
 
-class HttpException(val code: Int, url: String) : IOException("HTTP $code for $url")
+/** A `Retry-After` given in seconds (skarnik.app sends one with a 503 while it builds); null otherwise. */
+private fun Response.retryAfterSeconds(): Long? = header("Retry-After")?.trim()?.toLongOrNull()?.takeIf { it >= 0 }
+
+/** A non-2xx answer. [retryAfterSeconds] is the server's `Retry-After` in seconds, when it sent one. */
+class HttpException(val code: Int, url: String, val retryAfterSeconds: Long? = null) :
+    IOException("HTTP $code for $url")

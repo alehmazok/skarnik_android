@@ -5,10 +5,13 @@ import kotlinx.coroutines.flow.Flow
 
 /** The small values offline downloads keep between launches. */
 interface OfflineDictionarySettings {
-    /** The row id the last unfinished download of [dictionary] stopped after; null when none is unfinished. */
+    /**
+     * The word id the last unfinished download of [dictionary] stopped after; null when none is unfinished. 0
+     * for a download left unfinished by a version that downloaded from Supabase: it starts over.
+     */
     fun cursor(dictionary: Dictionary): Flow<Long?>
 
-    suspend fun setCursor(dictionary: Dictionary, rowId: Long)
+    suspend fun setCursor(dictionary: Dictionary, wordId: Long)
 
     suspend fun clearCursor(dictionary: Dictionary)
 

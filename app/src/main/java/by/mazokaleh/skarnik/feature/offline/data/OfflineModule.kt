@@ -36,16 +36,17 @@ interface OfflineModule {
         private const val PAGE_TIMEOUT_SECONDS = 120L
 
         /**
-         * Pages are a few MB each: they skip the HTTP cache (it would only push translations out of it) and get
+         * Shards are up to ~1.5 MB gzipped (~8 MB unzipped): they skip the HTTP cache (it would only push
+         * translations out of it) and get
          * a longer timeout than single translations. The client shares the app client's connections.
          */
         @Provides
-        fun provideSource(client: OkHttpClient, json: Json): OfflineDictionarySource = SupabaseOfflineDictionarySource(
-            client = client.newBuilder().cache(null).callTimeout(PAGE_TIMEOUT_SECONDS, TimeUnit.SECONDS).build(),
-            json = json,
-            projectUrl = BuildConfig.SUPABASE_URL.toBaseUrl(),
-            apiKey = BuildConfig.SUPABASE_KEY
-        )
+        fun provideSource(client: OkHttpClient, json: Json): OfflineDictionarySource =
+            SkarnikAppOfflineDictionarySource(
+                client = client.newBuilder().cache(null).callTimeout(PAGE_TIMEOUT_SECONDS, TimeUnit.SECONDS).build(),
+                json = json,
+                baseUrl = BuildConfig.WEB_BASE_URL.toBaseUrl()
+            )
 
         @Provides
         @IntoSet

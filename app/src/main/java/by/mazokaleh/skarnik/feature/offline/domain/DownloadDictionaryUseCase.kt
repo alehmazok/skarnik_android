@@ -1,17 +1,20 @@
 package by.mazokaleh.skarnik.feature.offline.domain
 
 import by.mazokaleh.skarnik.core.model.Dictionary
+import by.mazokaleh.skarnik.core.network.HttpException
 import java.io.IOException
 import javax.inject.Inject
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 
 /**
- * Downloads a whole dictionary page by page into the translation store, resuming after the last saved page
- * (Flutter's `DownloadDictionaryUseCase` and `SupabaseTranslationRepositoryImpl.downloadDictionary`).
+ * Downloads a whole dictionary page by page (shard by shard) into the translation store, resuming after the last
+ * saved page (Flutter's `DownloadDictionaryUseCase`; Flutter read Supabase, the native app reads skarnik.app).
  *
  * The cursor is saved after each page is written, so a download stopped at any point loses at most one page,
  * and rewriting a page is harmless (stored words are replaced). Each request is retried a few times on network
@@ -36,11 +39,10 @@ class DownloadDictionaryUseCase @Inject constructor(
         emit(DownloadProgress(done, total))
 
         while (true) {
-            val page = withRetry { source.fetchPage(dictionary, afterRowId = cursor, limit = PAGE_SIZE) }
-            if (page.isEmpty()) break
-            store.putAll(dictionary, page)
-            done += page.size
-            cursor = page.last().rowId
+            val page = withRetry { source.fetchPage(dictionary, afterWordId = cursor) } ?: break
+            store.putAll(dictionary, page.words)
+            done += page.words.size
+            cursor = page.cursor
             settings.setCursor(dictionary, cursor)
             emit(DownloadProgress(done, total))
         }
@@ -54,16 +56,25 @@ class DownloadDictionaryUseCase @Inject constructor(
                 return block()
             } catch (e: IOException) {
                 if (attempt >= MAX_ATTEMPTS) throw e
-                delay(RETRY_STEP * attempt)
+                delay(retryDelay(e, attempt))
                 attempt++
             }
         }
     }
 
+    /**
+     * A growing step, or the server's `Retry-After` when it is longer (skarnik.app answers 503 with 20 s while it
+     * builds the shards after a deploy), capped at [MAX_RETRY_AFTER] so a broken header cannot stall a download.
+     */
+    private fun retryDelay(error: IOException, attempt: Int): Duration {
+        val step = RETRY_STEP * attempt
+        val retryAfter = (error as? HttpException)?.retryAfterSeconds?.seconds ?: return step
+        return maxOf(step, minOf(retryAfter, MAX_RETRY_AFTER))
+    }
+
     companion object {
-        /** Rows asked for per request, as in Flutter; Supabase may cap a response lower. */
-        const val PAGE_SIZE = 5000
         const val MAX_ATTEMPTS = 5
         private val RETRY_STEP = 500.milliseconds
+        val MAX_RETRY_AFTER = 30.seconds
     }
 }
