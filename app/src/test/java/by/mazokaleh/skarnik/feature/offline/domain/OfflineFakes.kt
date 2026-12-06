@@ -51,6 +51,9 @@ class FakeOfflineDictionaryStore : OfflineDictionaryStore {
 class FakeOfflineDictionarySource(private val rows: List<DownloadedWord>, private val serverPageSize: Int = 2) :
     OfflineDictionarySource {
     var failures = 0
+
+    /** What the next [failures] requests throw. */
+    var failure: () -> IOException = { IOException("offline") }
     val requestedCursors = mutableListOf<Long>()
 
     override suspend fun countWords(dictionary: Dictionary): Long {
@@ -68,7 +71,7 @@ class FakeOfflineDictionarySource(private val rows: List<DownloadedWord>, privat
     private fun failIfAsked() {
         if (failures > 0) {
             failures--
-            throw IOException("offline")
+            throw failure()
         }
     }
 }

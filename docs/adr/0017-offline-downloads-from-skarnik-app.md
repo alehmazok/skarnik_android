@@ -30,8 +30,9 @@ first shard; stored words are replaced, so nothing is lost.
 ## Consequences
 
 - A full download costs no Supabase egress and is smaller: the shards are gzipped on the server once.
-- skarnik.app must serve the shards: while it builds them after a first deploy it answers 503 and the download
-  fails after its retries, and a tap resumes it. Downloads no longer depend on Supabase.
+- skarnik.app must serve the shards: while it builds them after a first deploy it answers 503 with
+  `Retry-After: 20`. Retries wait that long (up to 30 s each, 4 retries), so a download rides out a build of
+  about two minutes; past that it fails and a tap resumes it. Downloads no longer depend on Supabase.
 - Older installs keep downloading from Supabase until users update.
 - Shards come with hashes, so a later version could update downloaded dictionaries by fetching only changed
   shards (the web app does this daily).
