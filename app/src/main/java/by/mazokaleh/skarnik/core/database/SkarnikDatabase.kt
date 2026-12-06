@@ -18,10 +18,22 @@ interface SkarnikDatabase {
 }
 
 @Singleton
-class ObjectBoxSkarnikDatabase @Inject constructor(
-    @ApplicationContext private val context: Context,
-    @IoDispatcher private val ioDispatcher: CoroutineDispatcher
+class ObjectBoxSkarnikDatabase internal constructor(
+    private val ioDispatcher: CoroutineDispatcher,
+    /** Blocking; opens all three stores or none ([ObjectBoxStoreOpener.open]). */
+    private val openStores: () -> ObjectBoxStores
 ) : SkarnikDatabase {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher
+    ) : this(ioDispatcher, {
+        ObjectBoxStoreOpener(
+            documentsDir = context.getDir(FLUTTER_DOCUMENTS_DIR, Context.MODE_PRIVATE),
+            openSeed = { context.assets.open(ObjectBoxStoreOpener.SEED_ASSET) }
+        ).open()
+    })
+
     private val mutex = Mutex()
 
     @Volatile
@@ -29,16 +41,15 @@ class ObjectBoxSkarnikDatabase @Inject constructor(
 
     override suspend fun stores(): ObjectBoxStores = stores ?: mutex.withLock {
         stores ?: withContext(ioDispatcher) {
-            suspendRunCatching {
-                ObjectBoxStoreOpener(
-                    documentsDir = context.getDir(FLUTTER_DOCUMENTS_DIR, Context.MODE_PRIVATE),
-                    openSeed = { context.assets.open(ObjectBoxStoreOpener.SEED_ASSET) }
-                ).open()
-            }
+            suspendRunCatching { openStores() }
                 // Callers may turn it into an error state without logging; report the root cause here.
                 .onFailure { logError(TAG, "Cannot open ObjectBox stores", it) }
                 .getOrThrow()
-        }.also { stores = it }
+                // Kept inside the block: if the caller is cancelled while the stores open, withContext throws
+                // and drops the block's result. Stores dropped unclosed made the next call open the same
+                // directories again, and ObjectBox deadlocked in finalize() (Sentry SKARNIK_ANDROID-4).
+                .also { stores = it }
+        }
     }
 
     private companion object {

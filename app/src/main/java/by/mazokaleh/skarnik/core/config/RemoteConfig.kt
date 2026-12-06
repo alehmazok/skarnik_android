@@ -1,8 +1,10 @@
 package by.mazokaleh.skarnik.core.config
 
+import android.content.Context
 import android.util.Log
 import by.mazokaleh.skarnik.core.common.IoDispatcher
 import by.mazokaleh.skarnik.core.common.await
+import com.google.firebase.FirebaseApp
 import com.google.firebase.remoteconfig.ConfigUpdate
 import com.google.firebase.remoteconfig.ConfigUpdateListener
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
@@ -12,6 +14,7 @@ import com.google.firebase.remoteconfig.FirebaseRemoteConfigValue
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -39,41 +42,53 @@ interface RemoteConfig {
     /**
      * Fetches new values and activates them at once, as Flutter did, and from then on activates values published in
      * the console as they arrive (real-time updates), so they don't wait for the 12-hour throttle and a cold start.
-     * Throws when the fetch fails; real-time updates are registered even then.
+     * Throws when the fetch fails or Firebase is not available; real-time updates are registered even when the fetch
+     * fails.
      */
     suspend fun fetchAndActivate()
 }
 
 @Singleton
-class FirebaseAppRemoteConfig @Inject constructor(@IoDispatcher private val ioDispatcher: CoroutineDispatcher) :
-    RemoteConfig {
+class FirebaseAppRemoteConfig internal constructor(
+    private val ioDispatcher: CoroutineDispatcher,
+    /** Null when Firebase cannot start; called once. */
+    private val remoteConfig: () -> FirebaseRemoteConfig?
+) : RemoteConfig {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher
+    ) : this(ioDispatcher, { defaultRemoteConfig(context) })
+
     // getInstance reads Firebase's metadata from disk, so it is created on first use, never at injection.
-    private val config by lazy { FirebaseRemoteConfig.getInstance() }
+    private val config by lazy { remoteConfig() }
 
     /** Read when a translation loads, so a new value applies from the next word opened. */
     override val dictionaryLinkPlacement: DictionaryLinkPlacement
-        get() = dictionaryLinkPlacementOf(config.getValue(DICTIONARY_LINK_PLACEMENT))
+        get() = config?.let { dictionaryLinkPlacementOf(it.getValue(DICTIONARY_LINK_PLACEMENT)) }
+            ?: DictionaryLinkPlacement.DEFAULT
 
     /** Read each time the app checks for an update, when it comes to the front. */
     override val minSupportedVersionCode: Long
-        get() = minSupportedVersionCodeOf(config.getValue(MIN_SUPPORTED_VERSION_CODE))
+        get() = config?.let { minSupportedVersionCodeOf(it.getValue(MIN_SUPPORTED_VERSION_CODE)) } ?: 0L
 
     private val listening = AtomicBoolean(false)
 
     override suspend fun fetchAndActivate() {
         withContext(ioDispatcher) {
+            val config = checkNotNull(config) { "Firebase is not available" }
             config.setConfigSettingsAsync(SETTINGS).await()
-            listenForUpdates()
+            config.listenForUpdates()
             config.fetchAndActivate().await()
         }
     }
 
     /** Once per process: the backend pushes a change as soon as it is published, and it applies at once. */
-    private fun listenForUpdates() {
+    private fun FirebaseRemoteConfig.listenForUpdates() {
         if (!listening.compareAndSet(false, true)) return
-        config.addOnConfigUpdateListener(object : ConfigUpdateListener {
+        addOnConfigUpdateListener(object : ConfigUpdateListener {
             override fun onUpdate(configUpdate: ConfigUpdate) {
-                config.activate()
+                activate()
             }
 
             override fun onError(error: FirebaseRemoteConfigException) {
@@ -84,6 +99,18 @@ class FirebaseAppRemoteConfig @Inject constructor(@IoDispatcher private val ioDi
 
     companion object {
         private const val TAG = "RemoteConfig"
+
+        /**
+         * Starts the default Firebase app if FirebaseInitProvider has not, then returns its Remote Config. On some
+         * users' phones the provider does not run, and FirebaseRemoteConfig.getInstance() then threw on every
+         * translation and update check (Sentry SKARNIK_ANDROID-6, -9, -A). Null when Firebase still cannot start:
+         * the app then runs on the defaults.
+         */
+        private fun defaultRemoteConfig(context: Context): FirebaseRemoteConfig? {
+            val app = FirebaseApp.initializeApp(context)
+            if (app == null) Log.w(TAG, "Firebase is not available; Remote Config uses its defaults")
+            return app?.let { FirebaseRemoteConfig.getInstance(it) }
+        }
 
         /** New in the native apps (skarnik_ios reads the same parameter): `header`, `footer` or `none`. */
         const val DICTIONARY_LINK_PLACEMENT = "dictionary_link_placement"
